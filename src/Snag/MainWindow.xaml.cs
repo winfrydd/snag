@@ -18,7 +18,7 @@ public partial class MainWindow : Window
     readonly Settings _s = Settings.Load();
     readonly ObservableCollection<DownloadItem> _items = [];
     string? _ytdlp, _ffmpegDir;
-    string _locateTarget = "yt-dlp";
+    bool _gettingTools;
     bool _quiet = true;                 // true while the UI is being filled from code
     CancellationTokenSource? _lookupCts;
     string? _infoUrl;
@@ -148,24 +148,26 @@ public partial class MainWindow : Window
 
     async void RefreshTools()
     {
-        _ytdlp = Tools.FindYtDlp(_s);
-        _ffmpegDir = Tools.FindFfmpegDir(_s);
+        _ytdlp = Tools.FindYtDlp();
+        _ffmpegDir = Tools.FindFfmpegDir();
 
-        if (_ytdlp is null)
+        if (!_gettingTools)
         {
-            _locateTarget = "yt-dlp";
-            ToolBannerText.Text = "yt-dlp wasn't found. Snag needs it to download anything. Install it (github.com/yt-dlp/yt-dlp) or point Snag to yt-dlp.exe.";
-            LocateYtDlpButton.Content = "Find yt-dlp.exe…";
-            ToolBanner.Visibility = Visibility.Visible;
+            var missing = new List<string>();
+            if (_ytdlp is null) missing.Add("yt-dlp (about 25 MB)");
+            if (_ffmpegDir is null) missing.Add("ffmpeg (about 200 MB)");
+            if (Tools.FindDeno() is null) missing.Add("Deno (about 40 MB, for best YouTube quality)");
+            if (missing.Count > 0)
+            {
+                var list = missing.Count == 1 ? missing[0] : string.Join(", ", missing[..^1]) + " and " + missing[^1];
+                ToolBannerText.Text = $"Snag needs {list} to download. " +
+                    "It gets the official builds from GitHub, checks them against their published checksums, and keeps them inside Snag's own folder.";
+                GetToolsButton.Content = "Get them";
+                GetToolsButton.IsEnabled = true;
+                ToolBanner.Visibility = Visibility.Visible;
+            }
+            else ToolBanner.Visibility = Visibility.Collapsed;
         }
-        else if (_ffmpegDir is null)
-        {
-            _locateTarget = "ffmpeg";
-            ToolBannerText.Text = "ffmpeg wasn't found. Without it you only get lower quality video and can't convert audio.";
-            LocateYtDlpButton.Content = "Find ffmpeg.exe…";
-            ToolBanner.Visibility = Visibility.Visible;
-        }
-        else ToolBanner.Visibility = Visibility.Collapsed;
 
         UpdateDownloadButton();
 
@@ -422,14 +424,31 @@ public partial class MainWindow : Window
         catch (Exception ex) { MessageBox.Show(this, ex.Message, "Snag"); }
     }
 
-    void LocateYtDlp_Click(object sender, RoutedEventArgs e)
+    async void GetTools_Click(object sender, RoutedEventArgs e)
     {
-        var name = _locateTarget == "ffmpeg" ? "ffmpeg.exe" : "yt-dlp.exe";
-        var dlg = new OpenFileDialog { Title = $"Find {name}", Filter = $"{name}|{name}|Programs (*.exe)|*.exe" };
-        if (dlg.ShowDialog(this) != true) return;
-        if (_locateTarget == "ffmpeg") _s.FfmpegPath = dlg.FileName; else _s.YtDlpPath = dlg.FileName;
-        _s.Save();
+        if (_gettingTools) return;
+        _gettingTools = true;
+        GetToolsButton.IsEnabled = false;
+        var progress = new Progress<string>(t => ToolBannerText.Text = t);
+        string? error = null;
+        try
+        {
+            if (Tools.FindYtDlp() is null) await ToolDownloader.GetYtDlpAsync(progress, _shutdown.Token);
+            if (Tools.FindFfmpegDir() is null) await ToolDownloader.GetFfmpegAsync(progress, _shutdown.Token);
+            if (Tools.FindDeno() is null) await ToolDownloader.GetDenoAsync(progress, _shutdown.Token);
+        }
+        catch (OperationCanceledException) { return; }
+        catch (Exception ex) { error = ex.Message; }
+        finally { _gettingTools = false; }
+
         RefreshTools();
+        if (error is not null)
+        {
+            ToolBannerText.Text = "Couldn't get the tools: " + error;
+            GetToolsButton.Content = "Try again";
+            GetToolsButton.IsEnabled = true;
+            ToolBanner.Visibility = Visibility.Visible;
+        }
     }
 
     async void Update_Click(object sender, RoutedEventArgs e)

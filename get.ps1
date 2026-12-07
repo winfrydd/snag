@@ -5,8 +5,9 @@
     irm https://raw.githubusercontent.com/winfrydd/snag/main/get.ps1 | iex
 
   What it does:
-    1. Makes sure the .NET 10 Desktop Runtime, yt-dlp and ffmpeg are installed (via winget, with your OK).
-    2. Downloads the latest Snag release from GitHub.
+    1. Makes sure the .NET 10 Desktop Runtime is installed (via winget, with your OK).
+    2. Downloads the latest Snag release from GitHub. Snag gets its own yt-dlp, ffmpeg and Deno
+       into its tools\ folder the first time it opens (one click).
     3. Installs it to %LOCALAPPDATA%\Programs\Snag (no admin rights needed).
        Running it again updates Snag and keeps your settings.
     4. Adds Snag to the Start menu and opens it.
@@ -40,13 +41,15 @@ if ($Uninstall) {
     Stop-Running
     Remove-Item $InstallDir -Recurse -Force
     if (Test-Path $lnk) { Remove-Item $lnk -Force }
-    Write-Host "Removed $InstallDir. yt-dlp and ffmpeg were left installed (winget uninstall yt-dlp.yt-dlp Gyan.FFmpeg)."
+    $fallbackTools = Join-Path $env:LOCALAPPDATA 'Snag'
+    if (Test-Path $fallbackTools) { Remove-Item $fallbackTools -Recurse -Force }
+    Write-Host "Removed $InstallDir, including Snag's own yt-dlp, ffmpeg and Deno."
     return
 }
 
 $hasWinget = [bool](Get-Command winget -ErrorAction SilentlyContinue)
 
-# 1a. .NET Desktop Runtime 10+
+# 1. .NET Desktop Runtime 10+
 function Test-Runtime {
     $roots = @("$env:ProgramFiles\dotnet\shared\Microsoft.WindowsDesktop.App",
                "$env:LOCALAPPDATA\Microsoft\dotnet\shared\Microsoft.WindowsDesktop.App")
@@ -77,33 +80,6 @@ if (-not (Test-Runtime)) {
     }
 }
 
-# 1b. yt-dlp and ffmpeg
-function Test-Tool($name) {
-    if (Get-Command $name -ErrorAction SilentlyContinue) { return $true }
-    $paths = [Environment]::GetEnvironmentVariable('Path', 'User') + ';' + [Environment]::GetEnvironmentVariable('Path', 'Machine')
-    foreach ($p in $paths.Split(';', [StringSplitOptions]::RemoveEmptyEntries)) {
-        if (Test-Path (Join-Path $p "$name.exe")) { return $true }
-    }
-    return $false
-}
-
-$missing = @()
-if (-not (Test-Tool 'yt-dlp')) { $missing += 'yt-dlp.yt-dlp' }
-if (-not (Test-Tool 'ffmpeg')) { $missing += 'Gyan.FFmpeg' }
-if ($missing.Count -gt 0) {
-    Write-Host ''
-    Write-Host "Snag uses yt-dlp (downloads) and ffmpeg (merging/converting). Missing: $($missing -join ', ')"
-    if ($hasWinget) {
-        $ok = Read-Host 'Install them now with winget? [Y/n]'
-        if ($ok -notmatch '^[Nn]') {
-            foreach ($id in $missing) { winget install --id $id -e --accept-package-agreements --accept-source-agreements }
-        }
-    }
-    else {
-        Write-Host 'Get them from https://github.com/yt-dlp/yt-dlp and https://ffmpeg.org, or point Snag to them after it opens.'
-    }
-}
-
 # 2. Latest release
 Write-Host 'Finding the latest Snag release...'
 $headers = @{ 'User-Agent' = 'Snag-installer'; 'Accept' = 'application/vnd.github+json' }
@@ -120,7 +96,7 @@ try {
     $files = Join-Path $tmp 'files'
     Expand-Archive $zip $files
 
-    # 3. Install (program files only; data\ with settings is left alone)
+    # 3. Install (program files only; data\ with settings and tools\ are left alone)
     $updating = Test-Path $exe
     Stop-Running
     New-Item -ItemType Directory -Force $InstallDir | Out-Null

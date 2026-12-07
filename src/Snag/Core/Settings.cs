@@ -34,8 +34,6 @@ public sealed class Settings
     public double WindowWidth { get; set; }
     public double WindowHeight { get; set; }
     public bool WindowMaximized { get; set; }
-    public string? YtDlpPath { get; set; }
-    public string? FfmpegPath { get; set; }
 
     static readonly JsonSerializerOptions Json = new()
     {

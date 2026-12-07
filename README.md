@@ -13,11 +13,14 @@ irm https://raw.githubusercontent.com/winfrydd/snag/main/get.ps1 | iex
 
 The installer:
 
-- checks for the .NET 10 Desktop Runtime, yt-dlp and ffmpeg, and offers to install any that are missing through winget;
+- checks for the .NET 10 Desktop Runtime and offers to install it through winget if it's missing;
 - installs Snag to `%LOCALAPPDATA%\Programs\Snag` (no admin rights needed);
 - adds Snag to the Start menu.
 
-Run the same command again to update; your settings are kept.
+The first time Snag opens, press **Get them** and it downloads its own yt-dlp, ffmpeg and Deno into its `tools\` folder.
+You don't install or update them separately, and nothing is added to your PATH.
+
+Run the same command again to update; your settings and tools are kept.
 
 If you'd rather do it by hand, download the zip from [Releases](../../releases), unzip it anywhere and run `Snag.exe`.
 
@@ -44,19 +47,22 @@ If you'd rather do it by hand, download the zip from [Releases](../../releases),
 No accounts, telemetry, ads or update checks. Snag only contacts:
 
 - the sites you download from;
-- GitHub, but only when you press "Update yt-dlp".
+- GitHub, but only when you press "Get them" (first run) or "Update yt-dlp".
 
 Settings stay in `data\settings.json` next to `Snag.exe`. "Use Firefox sign-in" lets yt-dlp read your Firefox cookies on your PC, and those cookies are only sent to the site you download from.
 
 Copy-protected services (Netflix, Spotify, Apple Music and similar) don't work, and Snag won't try to get around that.
 
-## Where Snag looks for yt-dlp and ffmpeg
+## Snag's own yt-dlp, ffmpeg and Deno
 
-In this order:
+Snag uses only its own copies, kept in a `tools\` folder next to `Snag.exe`
+(or `%LOCALAPPDATA%\Snag\tools` if Snag's folder isn't writable). It never uses copies on your PATH.
 
-1. a path you pick in the app;
-2. a `tools\` folder next to `Snag.exe`;
-3. your PATH.
+- yt-dlp comes from the [yt-dlp releases](https://github.com/yt-dlp/yt-dlp/releases), and ffmpeg from the yt-dlp project's
+  [FFmpeg builds](https://github.com/yt-dlp/FFmpeg-Builds/releases).
+- [Deno](https://github.com/denoland/deno/releases) solves YouTube's JavaScript challenges. Without it, yt-dlp can't see all of YouTube's formats, including the best ones.
+- Every download is checked against the SHA-256 checksums published with that release. A file that doesn't match is thrown away.
+- Uninstalling Snag removes them too.
 
 ## Build from source
 
@@ -71,4 +77,4 @@ Pushing a tag like `v1.0.0` makes GitHub Actions build the zip and publish the r
 
 ## License
 
-MIT. yt-dlp (Unlicense) and ffmpeg (LGPL/GPL) are separate programs and aren't bundled.
+MIT. yt-dlp (Unlicense) and ffmpeg (GPL) are separate programs. They aren't shipped in the Snag zip: Snag downloads the official builds when you ask it to.

@@ -9,7 +9,7 @@
     <AssemblyName>Snag</AssemblyName>
     <RootNamespace>Snag</RootNamespace>
     <ApplicationIcon>Assets\snag.ico</ApplicationIcon>
-    <Version>1.0.0</Version>
+    <Version>1.1.0</Version>
     <Product>Snag</Product>
     <AssemblyTitle>Snag</AssemblyTitle>
     <Company>Snag contributors</Company>

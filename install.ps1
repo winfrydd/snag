@@ -24,7 +24,7 @@ Get-Process Snag -ErrorAction SilentlyContinue | Where-Object { $_.Path -like "$
 }
 
 New-Item -ItemType Directory -Force $Target | Out-Null
-# Replace program files, keep data\ (settings) and tools\ (optional bundled yt-dlp/ffmpeg)
+# Replace program files, keep data\ (settings) and tools\ (Snag's own yt-dlp/ffmpeg)
 Get-ChildItem $Target | Where-Object { $_.Name -notin 'data', 'tools' } | Remove-Item -Recurse -Force
 Copy-Item (Join-Path $out '*') $Target -Recurse -Force
 Copy-Item (Join-Path $repo 'LICENSE') (Join-Path $Target 'LICENSE.txt') -Force

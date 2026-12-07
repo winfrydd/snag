@@ -1,42 +1,46 @@
 namespace Snag.Core;
 
-/// <summary>Finds yt-dlp.exe and ffmpeg.exe: explicit setting, then a tools\ folder next to Snag, then PATH.</summary>
+/// <summary>Snag keeps its own yt-dlp, ffmpeg and Deno in a tools\ folder next to Snag.exe
+/// (or %LOCALAPPDATA%\Snag\tools when the program folder isn't writable). It never uses copies on PATH.</summary>
 public static class Tools
 {
-    public static string? FindYtDlp(Settings s) =>
-        FirstFile(s.YtDlpPath, Path.Combine(AppContext.BaseDirectory, "tools", "yt-dlp.exe"), OnPath("yt-dlp.exe"));
+    static readonly string Beside = Path.Combine(AppContext.BaseDirectory, "tools");
+    static readonly string Fallback = Path.Combine(
+        Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "Snag", "tools");
+
+    static string? _dir;
+
+    /// <summary>Where downloaded tools go.</summary>
+    public static string Dir => _dir ??= Writable(Beside) ? Beside : Fallback;
+
+    public static string? FindYtDlp() => FirstFile("yt-dlp.exe");
 
     /// <summary>Returns the folder holding ffmpeg.exe, or null.</summary>
-    public static string? FindFfmpegDir(Settings s)
+    public static string? FindFfmpegDir()
     {
-        var exe = FirstFile(
-            s.FfmpegPath,
-            Path.Combine(AppContext.BaseDirectory, "tools", "ffmpeg.exe"),
-            Path.Combine(AppContext.BaseDirectory, "tools", "ffmpeg", "bin", "ffmpeg.exe"),
-            OnPath("ffmpeg.exe"));
+        var exe = FirstFile("ffmpeg.exe");
         return exe is null ? null : Path.GetDirectoryName(exe);
     }
 
-    static string? FirstFile(params string?[] candidates) =>
-        candidates.FirstOrDefault(c => !string.IsNullOrWhiteSpace(c) && File.Exists(c));
+    /// <summary>Deno runs YouTube's JavaScript challenges. Without it yt-dlp can miss the best formats.</summary>
+    public static string? FindDeno() => FirstFile("deno.exe");
 
-    /// <summary>Looks through the current process PATH plus the user and machine PATH from the registry,
-    /// so a tool installed after Snag started is still found.</summary>
-    static string? OnPath(string file)
+    /// <summary>Points yt-dlp at Snag's own Deno, when there is one.</summary>
+    public static string[] JsRuntimeArgs() => FindDeno() is { } deno ? ["--js-runtimes", "deno:" + deno] : [];
+
+    static string? FirstFile(string name) =>
+        new[] { Beside, Fallback }.Select(d => Path.Combine(d, name)).FirstOrDefault(File.Exists);
+
+    static bool Writable(string dir)
     {
-        var all = string.Join(';',
-            Environment.GetEnvironmentVariable("PATH") ?? "",
-            Environment.GetEnvironmentVariable("PATH", EnvironmentVariableTarget.User) ?? "",
-            Environment.GetEnvironmentVariable("PATH", EnvironmentVariableTarget.Machine) ?? "");
-        foreach (var dir in all.Split(';', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries))
+        try
         {
-            try
-            {
-                var p = Path.Combine(Environment.ExpandEnvironmentVariables(dir), file);
-                if (File.Exists(p)) return p;
-            }
-            catch { /* malformed PATH entry */ }
+            Directory.CreateDirectory(dir);
+            var probe = Path.Combine(dir, ".write-test");
+            File.WriteAllText(probe, "");
+            File.Delete(probe);
+            return true;
         }
-        return null;
+        catch { return false; }
     }
 }

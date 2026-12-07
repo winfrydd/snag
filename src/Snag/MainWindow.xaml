@@ -27,7 +27,8 @@
                 Background="{DynamicResource SystemFillColorCautionBackgroundBrush}"
                 BorderBrush="{DynamicResource CardStrokeColorDefaultBrush}" BorderThickness="1">
             <DockPanel>
-                <Button x:Name="LocateYtDlpButton" DockPanel.Dock="Right" Content="Find yt-dlp.exe…" Click="LocateYtDlp_Click" Margin="12,0,0,0" />
+                <Button x:Name="GetToolsButton" DockPanel.Dock="Right" Content="Get them" Click="GetTools_Click" Margin="12,0,0,0"
+                        AutomationProperties.AutomationId="GetToolsButton" />
                 <TextBlock x:Name="ToolBannerText" TextWrapping="Wrap" VerticalAlignment="Center" />
             </DockPanel>
         </Border>

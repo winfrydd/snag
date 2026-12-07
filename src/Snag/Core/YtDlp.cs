@@ -84,6 +84,7 @@ public static partial class YtDlp
     {
         var args = new List<string> { "-J", "--no-warnings", "--flat-playlist", "--no-playlist", "--color", "never" };
         if (!string.IsNullOrEmpty(cookiesBrowser)) args.AddRange(["--cookies-from-browser", cookiesBrowser]);
+        args.AddRange(Tools.JsRuntimeArgs());
         args.AddRange(["--", url]);
 
         var (code, output, err) = await ProcessRunner.CaptureAsync(exe, args, ct);
@@ -201,6 +202,7 @@ public static partial class YtDlp
         if (r.EmbedMetadata) a.Add("--embed-metadata");
         if (!string.IsNullOrEmpty(r.CookiesBrowser)) a.AddRange(["--cookies-from-browser", r.CookiesBrowser]);
         if (ffmpegDir is not null) a.AddRange(["--ffmpeg-location", ffmpegDir]);
+        a.AddRange(Tools.JsRuntimeArgs());
         a.AddRange(["--", r.Url]);
         return a;
     }
